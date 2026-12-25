@@ -20,6 +20,19 @@ class Step(Desk):
             f["helper"], f["brief"] = mine, self.work_brief(x)
             return self.move(x, "making", "held_handback")
         # >>> region r01
+        if j["state"] == "cancelled":
+            book = J.load(self.d)       # entry and "out" from one copy: the hub may have answered since the first read
+            j = book["mine"].get(f["job"]) or {}
+            if j.get("state") != "cancelled":
+                return self.save(x)     # no longer cancelled: the next round sees what it is now
+            asked = any((m.get("data") or {}).get("job_id") == f["job"] and m["data"].get("type") == "cancel"
+                        for m in book["out"])
+            if asked and j.get("cancelled_at") and self.t - j["cancelled_at"] < ASK_EVERY:
+                return self.save(x)     # the hub has not answered yet: another worker may have the job
+            f["brief"] = self.work_brief(x)
+            if self.helper(x, "maker", f["brief"]):
+                return self.move(x, "making", "board_cancelled")
+            return self.save(x)
         # <<< region r01
         if j["state"] in ("done", "received", "closed"):
             out = os.path.join(self.d, "jobs-out", f["job"], "out")
